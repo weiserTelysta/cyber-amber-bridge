@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "Referer",
+          "operation": "set",
+          "value": "https://www.bilibili.com/"
+        },
+        {
+          "header": "Origin",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "bilivideo.com",
+        "bilivideo.cn",
+        "hdslb.com",
+        "akamaized.net",
+        "api.bilibili.com"
+      ],
+      "resourceTypes": ["xmlhttprequest", "other"]
+    }
+  }
+]
