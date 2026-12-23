@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "AliceByte 赛博琥珀桥接层",
+    "description": "Extension name shown in the browser and store listings."
+  },
+  "extDesc": {
+    "message": "AliceByte 赛博琥珀本地 GIF 工作台的只读桥接扩展，仅读取自选片段，不下载整片。",
+    "description": "Extension summary; must stay at or under 132 characters."
+  }
+}

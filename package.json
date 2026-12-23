@@ -1,6 +1,6 @@
 {
   "name": "cyber-amber-bridge",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Minimal read-only browser extension (Chromium & Firefox MV3) and Tampermonkey bridge for AliceByte Cyber Amber local GIF studio.",

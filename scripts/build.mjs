@@ -3,7 +3,7 @@
 // Usage: node scripts/build.mjs --mode=prod | --mode=dev
 
 import { execFileSync } from 'node:child_process'
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 
 const modeArg = process.argv.find((a) => a.startsWith('--mode='))
@@ -113,13 +113,13 @@ const contentMatches = allowLocalhost
 function buildManifest(target) {
   const base = {
     manifest_version: 3,
-    name: 'AliceByte Cyber Amber Bridge',
+    default_locale: 'en',
+    name: '__MSG_extName__',
     short_name: 'Cyber Amber',
     version: pkg.version,
     author: 'AliceByte (weiser@alicebyte.com)',
     homepage_url: 'https://alicebyte.com/products/cyber-amber',
-    description:
-      'Read-only helper for AliceByte Cyber Amber local GIF studio. Reads selected clip ranges without full-video downloads.',
+    description: '__MSG_extDesc__',
     icons: {
       16: 'icons/icon-16.png',
       48: 'icons/icon-48.png',
@@ -215,6 +215,7 @@ for (const target of ['chromium', 'firefox']) {
   await writeFile(`${dir}/background.js`, backgroundCode)
   await writeFile(`${dir}/content.js`, contentCode)
   await copyFile('src/extension/dnr-rules.json', `${dir}/dnr-rules.json`)
+  await cp('src/extension/_locales', `${dir}/_locales`, { recursive: true })
   for (const sz of [16, 48, 128]) {
     await writeFile(`${dir}/icons/icon-${sz}.png`, renderIconPng(sz))
   }

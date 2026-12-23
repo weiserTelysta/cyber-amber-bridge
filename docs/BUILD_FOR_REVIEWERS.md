@@ -29,3 +29,4 @@ node scripts/build.mjs --mode=prod
 - `src/extension/background.js`: MV3 background listener + DNR header modification (`Referer` set, `Origin` removed).
 - `src/extension/content.js`: Page-to-background message relay strictly scoped to `https://alicebyte.com`.
 - `src/extension/dnr-rules.json`: Static `declarativeNetRequest` rule definitions.
+- `src/extension/_locales/{en,zh_CN}/messages.json`: Localized manifest name and description, copied to `_locales/` in both packages.

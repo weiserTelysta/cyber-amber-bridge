@@ -1,6 +1,6 @@
 # Marketplace Compliance Checklist
 
-Verified on 2026-12-24 for version **1.0.2**.
+Verified on 2026-12-24 for version **1.0.3**.
 
 The automated gate is `npm test`. It rebuilds production packages and checks the
 manifest limits, all manifest-referenced files, archive layout, and the
@@ -11,10 +11,12 @@ Chromium/Firefox differences below.
 | Requirement | Limit / rule | This package | Result |
 | --- | --- | --- | --- |
 | Manifest V3 | `manifest_version: 3` | 3 (Chromium and Firefox) | Pass |
-| Description | ≤ 132 chars (Chrome Web Store / Edge manifest validation) | 117 chars | Pass |
-| Name | ≤ 75 chars | 28 chars | Pass |
+| Description | ≤ 132 chars (Chrome Web Store / Edge manifest validation) | en 117 / zh_CN 46 chars | Pass |
+| Name | ≤ 75 chars | en 28 / zh_CN 17 chars | Pass |
 | Short name | ≤ 12 chars | 11 chars (`Cyber Amber`) | Pass |
-| Version | 1–4 dot-separated integers | 1.0.2 | Pass |
+| Version | 1–4 dot-separated integers | 1.0.3 | Pass |
+| Default locale | `default_locale` must match a shipped `_locales` directory | `en` | Pass |
+| Localization | `__MSG_extName__` / `__MSG_extDesc__` resolve in every shipped locale | `en` and `zh_CN` message files in both packages | Pass |
 | Icons | 128×128 icon listed and shipped | 16 / 48 / 128 PNGs present | Pass |
 | Archive root | `manifest.json` at the zip root, no traversal paths | Both zips verified | Pass |
 | Production build | no localhost / 127.0.0.1 rules | Verified by test | Pass |
@@ -70,6 +72,9 @@ These are not part of the ZIP and cannot be verified from this repository:
   collection disclosure (`none`), and the add-on details page.
 - Edge: the store listing description must be 250–10,000 characters; use the
   detailed description in `STORE_LISTING.md`.
+- Edge Store Listings: add **Chinese (Simplified)** and fill in the localized
+  listing fields and screenshots. `_locales/zh_CN` localizes the package and
+  browser UI strings, but does not populate the store detail page by itself.
 
 Use the public GitHub URL of [PRIVACY.md](PRIVACY.md) (or an equivalent hosted
 copy) for the privacy-policy URL field.

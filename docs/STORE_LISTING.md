@@ -4,7 +4,7 @@
 
 ## Short Summary (≤ 132 chars)
 - **EN**: Read-only helper for AliceByte Cyber Amber local GIF studio. Reads selected clip ranges without full-video downloads.
-- **ZH**: AliceByte「赛博琥珀」本地 GIF 创作工具的只读桥接伴侣，按需读取选定数秒片段用于浏览器本地压制高压缩 GIF。
+- **ZH**: AliceByte 赛博琥珀本地 GIF 工作台的只读桥接扩展，仅读取自选片段，不下载整片。
 
 ## Detailed Description
 AliceByte Cyber Amber Bridge is a lightweight (< 100 KB), open-source, read-only companion extension for the web studio at `https://alicebyte.com/products/cyber-amber`.
@@ -33,3 +33,10 @@ No remote code is executed. All JavaScript is bundled inside the package (readab
 
 ## Data Use Justification
 The extension does not collect, sell, or transmit data to AliceByte or any third party. It performs read-only `GET` requests to Bilibili only after a user action in the AliceByte Cyber Amber studio. Responses stay in the browser tab for local GIF encoding. The only storage is in-memory session state (Wbi key cache and playinfo media tokens) in the background service worker.
+
+## Manifest Localization (`_locales`)
+Both packages declare `default_locale: "en"` and ship `_locales/en/messages.json` and `_locales/zh_CN/messages.json`. `name` and `description` use the `__MSG_extName__` and `__MSG_extDesc__` placeholders.
+- **zh_CN name:** AliceByte 赛博琥珀桥接层
+- **zh_CN description:** AliceByte 赛博琥珀本地 GIF 工作台的只读桥接扩展，仅读取自选片段，不下载整片。
+
+These locale files localize the package/browser strings only. To show a Chinese store detail page, also choose Chinese (Simplified) in the Edge Store Listings page and fill in the localized listing fields and screenshots.

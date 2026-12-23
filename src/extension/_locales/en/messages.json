@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "AliceByte Cyber Amber Bridge",
+    "description": "Extension name shown in the browser and store listings."
+  },
+  "extDesc": {
+    "message": "Read-only helper for AliceByte Cyber Amber local GIF studio. Reads selected clip ranges without full-video downloads.",
+    "description": "Extension summary; must stay at or under 132 characters."
+  }
+}

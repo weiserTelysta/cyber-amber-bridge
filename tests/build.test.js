@@ -27,14 +27,28 @@ test('Production build meets store manifest limits and strips localhost complete
   assert.deepEqual(firefoxManifest.background.scripts, ['background.js'])
   assert.equal(firefoxManifest.browser_specific_settings.gecko.id, 'cyber-amber-bridge@alicebyte.com')
 
-  // Chrome Web Store / Edge Add-ons manifest limits, also accepted by Firefox AMO.
+  // Chrome Web Store / Edge Add-ons / Firefox AMO manifest and localization limits.
   const pkg = JSON.parse(await readFile('package.json', 'utf8'))
-  for (const manifest of [chromiumManifest, firefoxManifest]) {
-    assert.ok(manifest.description.length > 0 && manifest.description.length <= 132)
-    assert.ok(manifest.name.length <= 75)
-    assert.ok(manifest.short_name.length <= 12)
+  const packages = [
+    ['chromium', chromiumManifest],
+    ['firefox', firefoxManifest],
+  ]
+  const locales = ['en', 'zh_CN']
+  for (const [target, manifest] of packages) {
+    assert.equal(manifest.default_locale, 'en')
+    assert.equal(manifest.name, '__MSG_extName__')
+    assert.equal(manifest.description, '__MSG_extDesc__')
+    assert.ok(manifest.short_name.length > 0 && manifest.short_name.length <= 12)
     assert.match(manifest.version, /^\d+(?:\.\d+){0,3}$/)
     assert.equal(manifest.version, pkg.version)
+    for (const locale of locales) {
+      const messages = JSON.parse(
+        await readFile(`dist/${target}/_locales/${locale}/messages.json`, 'utf8')
+      )
+      assert.deepEqual(Object.keys(messages).sort(), ['extDesc', 'extName'])
+      assert.ok(messages.extName.message.length > 0 && messages.extName.message.length <= 75)
+      assert.ok(messages.extDesc.message.length > 0 && messages.extDesc.message.length <= 132)
+    }
   }
 
   // Firefox requires data_collection_permissions for new AMO submissions; the key
@@ -44,24 +58,20 @@ test('Production build meets store manifest limits and strips localhost complete
   assert.deepEqual(gecko.data_collection_permissions.required, ['none'])
 
   // Every file referenced by a manifest must be present in its package.
-  for (const [target, manifest] of [
-    ['chromium', chromiumManifest],
-    ['firefox', firefoxManifest],
-  ]) {
+  for (const [target, manifest] of packages) {
     const referencedFiles = [
       ...Object.values(manifest.icons),
       ...manifest.content_scripts.flatMap((script) => script.js),
       ...manifest.declarative_net_request.rule_resources.map((rule) => rule.path),
       manifest.background.service_worker || manifest.background.scripts?.[0],
+      ...locales.map((locale) => `_locales/${locale}/messages.json`),
     ].filter(Boolean)
     for (const file of referencedFiles) await access(`dist/${target}/${file}`)
   }
 
   // Store uploads require manifest.json at the archive root with the same content.
-  for (const [zip, manifest] of [
-    ['dist/cyber-amber-bridge-chromium.zip', chromiumManifest],
-    ['dist/cyber-amber-bridge-firefox.zip', firefoxManifest],
-  ]) {
+  for (const [target, manifest] of packages) {
+    const zip = `dist/cyber-amber-bridge-${target}.zip`
     const entries = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' })
       .trim()
       .split('\n')
@@ -71,6 +81,17 @@ test('Production build meets store manifest limits and strips localhost complete
       execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' })
     )
     assert.deepEqual(zippedManifest, manifest)
+    for (const locale of locales) {
+      const zippedMessages = JSON.parse(
+        execFileSync('unzip', ['-p', zip, `_locales/${locale}/messages.json`], {
+          encoding: 'utf8',
+        })
+      )
+      const builtMessages = JSON.parse(
+        await readFile(`dist/${target}/_locales/${locale}/messages.json`, 'utf8')
+      )
+      assert.deepEqual(zippedMessages, builtMessages)
+    }
   }
 
   // DNR rule both sets Referer and removes Origin
