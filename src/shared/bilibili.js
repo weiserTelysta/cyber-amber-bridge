@@ -71,7 +71,7 @@ export function createBilibiliHandler(transport) {
   return async function handleAction(action, payload = {}) {
     switch (action) {
       case 'PING':
-        return { version: '1.0.0', kind: transport.kind }
+        return { version: '__VERSION__', kind: transport.kind }
 
       case 'RESOLVE_B23': {
         const safeUrl = validateB23Url(payload.url)
@@ -135,9 +135,18 @@ export function createBilibiliHandler(transport) {
         // Video-only DASH tracks; intentionally drop dash.audio since GIFs have no audio.
         const videos = (data.dash?.video || []).map((v) => {
           const baseUrl = v.baseUrl || v.base_url
+          const rawBackups = v.backupUrl || v.backup_url || []
+          const backupUrls = []
           if (baseUrl) {
             try {
               allowedUrls.push(validateMediaUrl(baseUrl))
+            } catch {}
+          }
+          for (const b of Array.isArray(rawBackups) ? rawBackups : []) {
+            try {
+              const safeBackup = validateMediaUrl(b)
+              allowedUrls.push(safeBackup)
+              backupUrls.push(safeBackup)
             } catch {}
           }
           return {
@@ -148,6 +157,7 @@ export function createBilibiliHandler(transport) {
             height: v.height,
             frameRate: v.frameRate || v.frame_rate,
             baseUrl,
+            backupUrls,
             segmentBase: {
               initialization: v.SegmentBase?.Initialization || v.segment_base?.initialization,
               indexRange: v.SegmentBase?.indexRange || v.segment_base?.index_range,

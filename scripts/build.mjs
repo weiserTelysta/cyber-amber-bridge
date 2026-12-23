@@ -80,7 +80,9 @@ async function bundleModule(files, entryCode) {
     parts.push(`// --- ${file} ---\n${stripped.trim()}`)
   }
   const combined = `${parts.join('\n\n')}\n\n${entryCode}`
-  return combined.replaceAll('__ALLOW_LOCALHOST__', String(allowLocalhost))
+  return combined
+    .replaceAll('__ALLOW_LOCALHOST__', String(allowLocalhost))
+    .replaceAll('__VERSION__', pkg.version)
 }
 
 const hostPermissions = [
@@ -90,6 +92,8 @@ const hostPermissions = [
   'https://*.bilivideo.cn/*',
   'https://*.hdslb.com/*',
   'https://*.akamaized.net/*',
+  'https://*.szbdyd.com/*',
+  'https://*.biliapi.net/*',
 ]
 
 const contentMatches = allowLocalhost
@@ -112,6 +116,8 @@ function buildManifest(target) {
     name: 'AliceByte Cyber Amber Bridge',
     short_name: 'Cyber Amber',
     version: pkg.version,
+    author: 'AliceByte (weiser@alicebyte.com)',
+    homepage_url: 'https://alicebyte.com/products/cyber-amber',
     description:
       'Minimal read-only helper for AliceByte Cyber Amber local GIF studio. Reads public metadata and selected byte ranges without full-video downloads.',
     icons: {
@@ -147,9 +153,13 @@ function buildManifest(target) {
       gecko: {
         id: 'cyber-amber-bridge@alicebyte.com',
         strict_min_version: '121.0',
+        data_collection_permissions: {
+          required: ['none'],
+        },
       },
     }
   } else {
+    base.minimum_chrome_version = '102'
     base.background = {
       service_worker: 'background.js',
     }
@@ -185,6 +195,8 @@ ${userscriptMatches}
 // @connect      bilivideo.cn
 // @connect      hdslb.com
 // @connect      akamaized.net
+// @connect      szbdyd.com
+// @connect      biliapi.net
 // @grant        GM_xmlhttpRequest
 // @run-at       document-start
 // @license      MIT

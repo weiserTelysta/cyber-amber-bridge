@@ -22,6 +22,8 @@
         "bilivideo.cn",
         "hdslb.com",
         "akamaized.net",
+        "szbdyd.com",
+        "biliapi.net",
         "api.bilibili.com"
       ],
       "resourceTypes": ["xmlhttprequest", "other"]

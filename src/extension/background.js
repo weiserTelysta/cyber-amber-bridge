@@ -13,10 +13,22 @@ function uint8ToBase64(bytes) {
   return btoa(binary)
 }
 
+const STATIC_DNR_SUFFIXES = ['bilivideo.com', 'bilivideo.cn', 'hdslb.com', 'akamaized.net', 'api.bilibili.com']
+
+function fetchWithTimeout(url, options, timeoutMs) {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) })
+  }
+  return fetch(url, options)
+}
+
 async function ensureHostDnrRule(url) {
   if (!api.declarativeNetRequest?.updateDynamicRules) return
-  const host = new URL(url).hostname
-  const ruleId = 1001
+  const host = new URL(url).hostname.toLowerCase()
+  if (STATIC_DNR_SUFFIXES.some((s) => host === s || host.endsWith('.' + s))) return
+  let hash = 0
+  for (let i = 0; i < host.length; i++) hash = (hash * 31 + host.charCodeAt(i)) >>> 0
+  const ruleId = 1000 + (hash % 500)
   try {
     await api.declarativeNetRequest.updateDynamicRules({
       removeRuleIds: [ruleId],
@@ -46,18 +58,26 @@ async function ensureHostDnrRule(url) {
 const handler = createBilibiliHandler({
   kind: 'extension',
   async resolveRedirect(url) {
-    const resp = await fetch(url, {
-      method: 'GET',
-      redirect: 'follow',
-      credentials: 'omit',
-    })
+    const resp = await fetchWithTimeout(
+      url,
+      {
+        method: 'GET',
+        redirect: 'follow',
+        credentials: 'omit',
+      },
+      15000
+    )
     return resp.url
   },
   async getJson(url) {
-    const resp = await fetch(url, {
-      method: 'GET',
-      credentials: 'include',
-    })
+    const resp = await fetchWithTimeout(
+      url,
+      {
+        method: 'GET',
+        credentials: 'include',
+      },
+      15000
+    )
     if (!resp.ok) {
       throw Object.assign(new Error(`Bilibili API HTTP ${resp.status}`), {
         code: 'BILI_HTTP_ERROR',
@@ -67,13 +87,17 @@ const handler = createBilibiliHandler({
   },
   async getRangeBytes(url, start, end) {
     await ensureHostDnrRule(url)
-    const resp = await fetch(url, {
-      method: 'GET',
-      credentials: 'omit',
-      headers: {
-        Range: `bytes=${start}-${end}`,
+    const resp = await fetchWithTimeout(
+      url,
+      {
+        method: 'GET',
+        credentials: 'omit',
+        headers: {
+          Range: `bytes=${start}-${end}`,
+        },
       },
-    })
+      45000
+    )
     if (!resp.ok && resp.status !== 206) {
       throw Object.assign(new Error(`Bilibili CDN Range HTTP ${resp.status}`), {
         code: 'BILI_CDN_ERROR',
@@ -84,7 +108,12 @@ const handler = createBilibiliHandler({
 })
 
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  const senderOrigin = sender?.url ? new URL(sender.url).origin : ''
+  let senderOrigin = ''
+  try {
+    senderOrigin = sender?.url ? new URL(sender.url).origin : ''
+  } catch {
+    senderOrigin = ''
+  }
   if (!isAllowedPageOrigin(senderOrigin, ALLOW_LOCALHOST)) {
     sendResponse({
       ok: false,

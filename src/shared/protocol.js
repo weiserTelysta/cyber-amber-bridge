@@ -23,7 +23,8 @@ const MEDIA_HOST_PATTERNS = [
   /\.bilivideo\.cn$/i,
   /\.hdslb\.com$/i,
   /\.akamaized\.net$/i,
-  /^upos-[a-z0-9-]+\.[a-z0-9.-]+$/i,
+  /\.szbdyd\.com$/i,
+  /\.biliapi\.net$/i,
 ]
 
 export function isAllowedPageOrigin(origin, allowLocalhost = false) {
