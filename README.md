@@ -26,6 +26,7 @@ Outputs in `dist/`:
 ## Documentation
 
 - [Privacy Policy](docs/PRIVACY.md)
+- [Marketplace Compliance Checklist](docs/MARKETPLACE_COMPLIANCE.md)
 - [Store Listing Guide (Edge / Chrome / Firefox)](docs/STORE_LISTING.md)
 - [Offline Installation Guide](docs/INSTALL_OFFLINE.md)
 - [Build Verification for AMO Reviewers](docs/BUILD_FOR_REVIEWERS.md)

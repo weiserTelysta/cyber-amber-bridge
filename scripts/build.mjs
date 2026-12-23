@@ -119,7 +119,7 @@ function buildManifest(target) {
     author: 'AliceByte (weiser@alicebyte.com)',
     homepage_url: 'https://alicebyte.com/products/cyber-amber',
     description:
-      'Minimal read-only helper for AliceByte Cyber Amber local GIF studio. Reads public metadata and selected byte ranges without full-video downloads.',
+      'Read-only helper for AliceByte Cyber Amber local GIF studio. Reads selected clip ranges without full-video downloads.',
     icons: {
       16: 'icons/icon-16.png',
       48: 'icons/icon-48.png',
@@ -152,7 +152,7 @@ function buildManifest(target) {
     base.browser_specific_settings = {
       gecko: {
         id: 'cyber-amber-bridge@alicebyte.com',
-        strict_min_version: '121.0',
+        strict_min_version: '142.0',
         data_collection_permissions: {
           required: ['none'],
         },

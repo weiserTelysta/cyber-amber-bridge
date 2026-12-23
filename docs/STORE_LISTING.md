@@ -3,7 +3,7 @@
 > Position this extension strictly as a **local GIF clip creation companion** — never as a full-video downloader or DRM bypass tool.
 
 ## Short Summary (≤ 132 chars)
-- **EN**: Read-only companion bridge for AliceByte Cyber Amber to create crisp, compact local GIF clips from selected seconds of Bilibili videos.
+- **EN**: Read-only helper for AliceByte Cyber Amber local GIF studio. Reads selected clip ranges without full-video downloads.
 - **ZH**: AliceByte「赛博琥珀」本地 GIF 创作工具的只读桥接伴侣，按需读取选定数秒片段用于浏览器本地压制高压缩 GIF。
 
 ## Detailed Description
@@ -23,4 +23,13 @@ AliceByte Cyber Amber Bridge is a lightweight (< 100 KB), open-source, read-only
 ## Permission Justification (for Chrome Web Store / Edge / AMO forms)
 - **`declarativeNetRequest`**: Required to set `Referer: https://www.bilibili.com/` and remove `Origin` on short HTTP `Range` requests to Bilibili media CDN domains so selected clip segments can be read into local browser memory for GIF creation.
 - **`host_permissions` (`api.bilibili.com`, `b23.tv`, Bilibili CDN domains)**: Used exclusively for read-only metadata lookup and byte-range clip reading initiated by explicit user clicks on `alicebyte.com/products/cyber-amber`.
-- **Content script (`https://alicebyte.com/*products/cyber-amber*`)**: Enables deterministic `window.postMessage` handshaking between AliceByte's web studio and the extension without relying on hard-coded extension IDs.
+- **Content script (`https://alicebyte.com/products/cyber-amber*`, plus the `/en/` and `/ja/` variants)**: Enables deterministic `window.postMessage` handshaking between AliceByte's web studio and the extension without relying on hard-coded extension IDs.
+
+## Single Purpose (Chrome Web Store / Edge / AMO)
+Read Bilibili video metadata and the user-selected video byte ranges requested by the AliceByte Cyber Amber studio, so the studio can create GIF clips locally. The extension has no other purpose, no UI of its own, and no server backend.
+
+## Remote Code Justification
+No remote code is executed. All JavaScript is bundled inside the package (readable and unminified), there are no external `<script>` loads, `eval`, `new Function`, or `importScripts` calls, and `ffmpeg.wasm` runs only in the AliceByte web page, not in the extension.
+
+## Data Use Justification
+The extension does not collect, sell, or transmit data to AliceByte or any third party. It performs read-only `GET` requests to Bilibili only after a user action in the AliceByte Cyber Amber studio. Responses stay in the browser tab for local GIF encoding. The only storage is in-memory session state (Wbi key cache and playinfo media tokens) in the background service worker.
