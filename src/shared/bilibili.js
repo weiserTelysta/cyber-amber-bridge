@@ -109,6 +109,8 @@ export function createBilibiliHandler(transport) {
           bvid: d.bvid,
           title: d.title,
           duration: d.duration,
+          tid: Number(d.tid) || 0,
+          tname: d.tname || '',
           owner: d.owner?.name || '',
           pages: (d.pages || []).map((p) => ({
             cid: p.cid,
