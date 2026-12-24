@@ -94,10 +94,12 @@ test('Production build meets store manifest limits and strips localhost complete
     }
   }
 
-  // DNR rule both sets Referer and removes Origin
+  // DNR static ruleset stays strictly scoped to bilivideo and never overrides akamaized.net on user tabs
   const headers = dnr[0].action.requestHeaders
   assert.ok(headers.some((h) => h.header === 'Referer' && h.operation === 'set'))
   assert.ok(headers.some((h) => h.header === 'Origin' && h.operation === 'remove'))
+  assert.ok(!dnr[0].condition.requestDomains.includes('akamaized.net'))
+  assert.ok(dnr[0].condition.excludedInitiatorDomains.includes('bilibili.com'))
 
   // Distributable archives exist
   await access('dist/cyber-amber-bridge-chromium.zip')

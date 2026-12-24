@@ -4,6 +4,7 @@ import { createBilibiliHandler } from '../src/shared/bilibili.js'
 import {
   ALLOWED_ACTIONS,
   isAllowedPageOrigin,
+  isAllowedPageUrl,
   validateB23Url,
   validateBvid,
   validateByteRange,
@@ -20,6 +21,13 @@ test('Origin allowlist strictly blocks localhost in prod mode and allows only al
 
   assert.equal(isAllowedPageOrigin('http://localhost:3000', true), true)
   assert.equal(isAllowedPageOrigin('http://127.0.0.1:8787', true), true)
+
+  // Strict path allowlist on production domain (only Cyber Amber routes)
+  assert.equal(isAllowedPageUrl('https://alicebyte.com/products/cyber-amber', false), true)
+  assert.equal(isAllowedPageUrl('https://alicebyte.com/en/products/cyber-amber?amber=123', false), true)
+  assert.equal(isAllowedPageUrl('https://alicebyte.com/ja/products/cyber-amber', false), true)
+  assert.equal(isAllowedPageUrl('https://alicebyte.com/about', false), false)
+  assert.equal(isAllowedPageUrl('https://alicebyte.com/alicebyte-console/', false), false)
 })
 
 test('Protocol rejects arbitrary URLs, credentials, non-HTTPS, and oversized ranges', () => {
@@ -93,6 +101,11 @@ test('Handler strips audio tracks and blocks unauthorized media URLs (anti-SSRF)
   assert.equal(play.dash.audio, undefined)
   assert.equal(play.dash.video.length, 1)
   assert.ok(play.mediaToken)
+
+  // b23 redirect strips tracking params and returns clean canonical bilibili URL
+  const b23Ok = await handler('RESOLVE_B23', { url: 'https://b23.tv/AbC1234' })
+  assert.equal(b23Ok.bvid, 'BV1xx411c7mD')
+  assert.equal(b23Ok.finalUrl, 'https://www.bilibili.com/video/BV1xx411c7mD')
 
   // Authorized video URL succeeds
   const ok = await handler('FETCH_MEDIA_RANGE', {

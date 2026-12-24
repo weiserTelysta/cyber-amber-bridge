@@ -19,12 +19,10 @@
     "condition": {
       "requestDomains": [
         "bilivideo.com",
-        "bilivideo.cn",
-        "hdslb.com",
-        "akamaized.net",
-        "szbdyd.com",
-        "biliapi.net",
-        "api.bilibili.com"
+        "bilivideo.cn"
+      ],
+      "excludedInitiatorDomains": [
+        "bilibili.com"
       ],
       "resourceTypes": ["xmlhttprequest", "other"]
     }

@@ -35,6 +35,20 @@ export function isAllowedPageOrigin(origin, allowLocalhost = false) {
   return false
 }
 
+const CYBER_AMBER_PATH_RE = /^\/(?:(?:en|ja)\/)?products\/cyber-amber(?:\/|$)/
+
+export function isAllowedPageUrl(rawUrl, allowLocalhost = false) {
+  let parsed
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return false
+  }
+  if (!isAllowedPageOrigin(parsed.origin, allowLocalhost)) return false
+  if (allowLocalhost && parsed.origin !== 'https://alicebyte.com') return true
+  return CYBER_AMBER_PATH_RE.test(parsed.pathname)
+}
+
 export function validateBvid(bvid) {
   if (typeof bvid !== 'string' || !BVID_RE.test(bvid)) {
     throw Object.assign(new Error('Invalid BV identifier'), { code: 'INVALID_BVID' })

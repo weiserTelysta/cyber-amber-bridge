@@ -2,9 +2,10 @@ import { createBilibiliHandler } from '../shared/bilibili.js'
 import {
   ALLOWED_ACTIONS,
   CHANNEL,
+  MAX_RANGE_BYTES,
   SOURCE_EXT,
   SOURCE_PAGE,
-  isAllowedPageOrigin,
+  isAllowedPageUrl,
 } from '../shared/protocol.js'
 
 const ALLOW_LOCALHOST = __ALLOW_LOCALHOST__
@@ -65,13 +66,20 @@ const handler = createBilibiliHandler({
         code: 'BILI_CDN_ERROR',
       })
     }
-    return new Uint8Array(res.response)
+    const bytes = new Uint8Array(res.response)
+    const expected = end - start + 1
+    if (bytes.byteLength > MAX_RANGE_BYTES || bytes.byteLength > expected + 65536) {
+      throw Object.assign(new Error('CDN returned unexpected oversized payload'), {
+        code: 'RANGE_TOO_LARGE',
+      })
+    }
+    return bytes
   },
 })
 
 window.addEventListener('message', async (event) => {
   if (event.source !== window) return
-  if (!isAllowedPageOrigin(event.origin, ALLOW_LOCALHOST)) return
+  if (!isAllowedPageUrl(window.location.href, ALLOW_LOCALHOST)) return
   const msg = event.data
   if (!msg || msg.channel !== CHANNEL || msg.source !== SOURCE_PAGE) return
 

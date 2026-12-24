@@ -75,9 +75,23 @@ export function createBilibiliHandler(transport) {
 
       case 'RESOLVE_B23': {
         const safeUrl = validateB23Url(payload.url)
-        const finalUrl = await transport.resolveRedirect(safeUrl)
-        const match = String(finalUrl || '').match(/BV[0-9A-Za-z]{10}/)
-        return { finalUrl, bvid: match ? match[0] : null }
+        const rawFinal = await transport.resolveRedirect(safeUrl)
+        let parsedFinal
+        try {
+          parsedFinal = new URL(String(rawFinal || ''))
+        } catch {
+          return { finalUrl: null, bvid: null }
+        }
+        const host = parsedFinal.hostname.toLowerCase()
+        if (parsedFinal.protocol !== 'https:' || (host !== 'bilibili.com' && !host.endsWith('.bilibili.com'))) {
+          return { finalUrl: null, bvid: null }
+        }
+        const match = parsedFinal.pathname.match(/BV[0-9A-Za-z]{10}/)
+        const bvid = match ? match[0] : null
+        const pParam = parsedFinal.searchParams.get('p')
+        const pageSuffix = pParam && /^\d{1,4}$/.test(pParam) ? `?p=${pParam}` : ''
+        const cleanUrl = bvid ? `https://www.bilibili.com/video/${bvid}${pageSuffix}` : null
+        return { finalUrl: cleanUrl, bvid }
       }
 
       case 'GET_VIDEO_META': {

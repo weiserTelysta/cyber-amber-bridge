@@ -1,5 +1,5 @@
 import { createBilibiliHandler } from '../shared/bilibili.js'
-import { ALLOWED_ACTIONS, isAllowedPageOrigin } from '../shared/protocol.js'
+import { ALLOWED_ACTIONS, MAX_RANGE_BYTES, isAllowedPageUrl } from '../shared/protocol.js'
 
 const ALLOW_LOCALHOST = __ALLOW_LOCALHOST__
 const api = typeof browser !== 'undefined' ? browser : chrome
@@ -13,7 +13,16 @@ function uint8ToBase64(bytes) {
   return btoa(binary)
 }
 
-const STATIC_DNR_SUFFIXES = ['bilivideo.com', 'bilivideo.cn', 'hdslb.com', 'akamaized.net', 'api.bilibili.com']
+const SESSION_DNR_DOMAINS = [
+  'bilivideo.com',
+  'bilivideo.cn',
+  'hdslb.com',
+  'akamaized.net',
+  'szbdyd.com',
+  'biliapi.net',
+  'api.bilibili.com',
+]
+let sessionDnrReady = false
 
 function fetchWithTimeout(url, options, timeoutMs) {
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
@@ -22,19 +31,19 @@ function fetchWithTimeout(url, options, timeoutMs) {
   return fetch(url, options)
 }
 
-async function ensureHostDnrRule(url) {
-  if (!api.declarativeNetRequest?.updateDynamicRules) return
-  const host = new URL(url).hostname.toLowerCase()
-  if (STATIC_DNR_SUFFIXES.some((s) => host === s || host.endsWith('.' + s))) return
-  let hash = 0
-  for (let i = 0; i < host.length; i++) hash = (hash * 31 + host.charCodeAt(i)) >>> 0
-  const ruleId = 1000 + (hash % 500)
+// Scoped strictly to tabIds: [-1] (extension background worker only) — NEVER affects any user tab!
+async function ensureBackgroundDnrRule(extraHost = '') {
+  if (!api.declarativeNetRequest?.updateSessionRules) return
+  if (sessionDnrReady && !extraHost) return
+  const domains = extraHost && !SESSION_DNR_DOMAINS.some((s) => extraHost === s || extraHost.endsWith('.' + s))
+    ? [...SESSION_DNR_DOMAINS, extraHost]
+    : SESSION_DNR_DOMAINS
   try {
-    await api.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: [ruleId],
+    await api.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [901],
       addRules: [
         {
-          id: ruleId,
+          id: 901,
           priority: 2,
           action: {
             type: 'modifyHeaders',
@@ -44,14 +53,16 @@ async function ensureHostDnrRule(url) {
             ],
           },
           condition: {
-            requestDomains: [host],
+            tabIds: [-1],
+            requestDomains: domains,
             resourceTypes: ['xmlhttprequest', 'other'],
           },
         },
       ],
     })
+    sessionDnrReady = true
   } catch {
-    // Static ruleset already covers standard Bilibili CDN domains.
+    // Fallback to static dnr-rules.json for bilivideo domains.
   }
 }
 
@@ -70,6 +81,7 @@ const handler = createBilibiliHandler({
     return resp.url
   },
   async getJson(url) {
+    await ensureBackgroundDnrRule()
     const resp = await fetchWithTimeout(
       url,
       {
@@ -86,7 +98,9 @@ const handler = createBilibiliHandler({
     return resp.json()
   },
   async getRangeBytes(url, start, end) {
-    await ensureHostDnrRule(url)
+    const host = new URL(url).hostname.toLowerCase()
+    await ensureBackgroundDnrRule(host)
+    const expected = end - start + 1
     const resp = await fetchWithTimeout(
       url,
       {
@@ -103,21 +117,27 @@ const handler = createBilibiliHandler({
         code: 'BILI_CDN_ERROR',
       })
     }
-    return new Uint8Array(await resp.arrayBuffer())
+    const cl = Number(resp.headers.get('content-length'))
+    if (Number.isFinite(cl) && (cl > MAX_RANGE_BYTES || cl > expected + 65536)) {
+      throw Object.assign(new Error('CDN returned unexpected oversized payload'), {
+        code: 'RANGE_TOO_LARGE',
+      })
+    }
+    const bytes = new Uint8Array(await resp.arrayBuffer())
+    if (bytes.byteLength > MAX_RANGE_BYTES || bytes.byteLength > expected + 65536) {
+      throw Object.assign(new Error('CDN returned unexpected oversized payload'), {
+        code: 'RANGE_TOO_LARGE',
+      })
+    }
+    return bytes
   },
 })
 
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  let senderOrigin = ''
-  try {
-    senderOrigin = sender?.url ? new URL(sender.url).origin : ''
-  } catch {
-    senderOrigin = ''
-  }
-  if (!isAllowedPageOrigin(senderOrigin, ALLOW_LOCALHOST)) {
+  if (!isAllowedPageUrl(sender?.url || '', ALLOW_LOCALHOST)) {
     sendResponse({
       ok: false,
-      error: { code: 'FORBIDDEN_ORIGIN', message: 'Unauthorized page origin' },
+      error: { code: 'FORBIDDEN_ORIGIN', message: 'Unauthorized page URL' },
     })
     return false
   }
