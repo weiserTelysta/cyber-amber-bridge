@@ -22,7 +22,47 @@ const SESSION_DNR_DOMAINS = [
   'biliapi.net',
   'api.bilibili.com',
 ]
+const sessionDnrDomains = new Set(SESSION_DNR_DOMAINS)
 let sessionDnrReady = false
+let dnrUpdateQueue = Promise.resolve()
+
+function isDomainCoveredByDnr(host) {
+  if (!host) return true
+  for (const d of sessionDnrDomains) {
+    if (host === d || host.endsWith('.' + d)) return true
+  }
+  return false
+}
+
+// Zero-permission MV3 Service Worker token persistence via Cache API (survives 30s SW idle sleep)
+const TOKEN_CACHE_NAME = 'cyber-amber-media-tokens-v1'
+const TOKEN_CACHE_URL = 'https://alicebyte.internal/media-tokens'
+
+async function loadPersistedTokens() {
+  if (typeof caches === 'undefined') return []
+  try {
+    const cache = await caches.open(TOKEN_CACHE_NAME)
+    const res = await cache.match(TOKEN_CACHE_URL)
+    if (!res) return []
+    const data = await res.json()
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
+
+async function savePersistedTokens(entries) {
+  if (typeof caches === 'undefined') return
+  try {
+    const cache = await caches.open(TOKEN_CACHE_NAME)
+    await cache.put(
+      TOKEN_CACHE_URL,
+      new Response(JSON.stringify(entries), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+  } catch {}
+}
 
 function fetchWithTimeout(url, options, timeoutMs) {
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
@@ -32,42 +72,51 @@ function fetchWithTimeout(url, options, timeoutMs) {
 }
 
 // Scoped strictly to tabIds: [-1] (extension background worker only) — NEVER affects any user tab!
-async function ensureBackgroundDnrRule(extraHost = '') {
-  if (!api.declarativeNetRequest?.updateSessionRules) return
-  if (sessionDnrReady && !extraHost) return
-  const domains = extraHost && !SESSION_DNR_DOMAINS.some((s) => extraHost === s || extraHost.endsWith('.' + s))
-    ? [...SESSION_DNR_DOMAINS, extraHost]
-    : SESSION_DNR_DOMAINS
-  try {
-    await api.declarativeNetRequest.updateSessionRules({
-      removeRuleIds: [901],
-      addRules: [
-        {
-          id: 901,
-          priority: 2,
-          action: {
-            type: 'modifyHeaders',
-            requestHeaders: [
-              { header: 'Referer', operation: 'set', value: 'https://www.bilibili.com/' },
-              { header: 'Origin', operation: 'remove' },
-            ],
+// Serialized via dnrUpdateQueue and skipped when host is already covered to prevent Promise.all races.
+function ensureBackgroundDnrRule(extraHost = '') {
+  if (!api.declarativeNetRequest?.updateSessionRules) return Promise.resolve()
+  const cleanHost = String(extraHost || '').trim().toLowerCase()
+  const needsAdd = Boolean(cleanHost && !isDomainCoveredByDnr(cleanHost))
+  if (sessionDnrReady && !needsAdd) return dnrUpdateQueue
+
+  dnrUpdateQueue = dnrUpdateQueue.then(async () => {
+    const stillNeedsAdd = Boolean(cleanHost && !isDomainCoveredByDnr(cleanHost))
+    if (sessionDnrReady && !stillNeedsAdd) return
+    if (stillNeedsAdd) sessionDnrDomains.add(cleanHost)
+    try {
+      await api.declarativeNetRequest.updateSessionRules({
+        removeRuleIds: [901],
+        addRules: [
+          {
+            id: 901,
+            priority: 2,
+            action: {
+              type: 'modifyHeaders',
+              requestHeaders: [
+                { header: 'Referer', operation: 'set', value: 'https://www.bilibili.com/' },
+                { header: 'Origin', operation: 'remove' },
+              ],
+            },
+            condition: {
+              tabIds: [-1],
+              requestDomains: [...sessionDnrDomains],
+              resourceTypes: ['xmlhttprequest', 'other'],
+            },
           },
-          condition: {
-            tabIds: [-1],
-            requestDomains: domains,
-            resourceTypes: ['xmlhttprequest', 'other'],
-          },
-        },
-      ],
-    })
-    sessionDnrReady = true
-  } catch {
-    // Fallback to static dnr-rules.json for bilivideo domains.
-  }
+        ],
+      })
+      sessionDnrReady = true
+    } catch {
+      // Fallback to static dnr-rules.json for bilivideo domains.
+    }
+  })
+  return dnrUpdateQueue
 }
 
 const handler = createBilibiliHandler({
   kind: 'extension',
+  loadTokens: loadPersistedTokens,
+  saveTokens: savePersistedTokens,
   async resolveRedirect(url) {
     const resp = await fetchWithTimeout(
       url,
@@ -78,7 +127,11 @@ const handler = createBilibiliHandler({
       },
       15000
     )
-    return resp.url
+    const finalUrl = resp.url
+    try {
+      await resp.body?.cancel()
+    } catch {}
+    return finalUrl
   },
   async getJson(url) {
     await ensureBackgroundDnrRule()

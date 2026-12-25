@@ -13,6 +13,7 @@ import { signWbiParams } from './wbi.js'
 
 let cachedWbi = { imgKey: '', subKey: '', expiresAt: 0 }
 const sessionMediaTokens = new Map() // token -> { urls: Set<string>, expiresAt: number }
+let tokensHydrated = false
 
 function pruneTokens() {
   const now = Date.now()
@@ -21,7 +22,38 @@ function pruneTokens() {
   }
 }
 
-function registerSessionMediaUrls(urls) {
+async function hydrateTokensOnce(transport) {
+  if (tokensHydrated || typeof transport?.loadTokens !== 'function') return
+  tokensHydrated = true
+  try {
+    const entries = await transport.loadTokens()
+    const now = Date.now()
+    for (const item of Array.isArray(entries) ? entries : []) {
+      if (item?.token && Array.isArray(item.urls) && Number(item.expiresAt) > now) {
+        if (!sessionMediaTokens.has(item.token)) {
+          sessionMediaTokens.set(item.token, {
+            urls: new Set(item.urls),
+            expiresAt: Number(item.expiresAt),
+          })
+        }
+      }
+    }
+  } catch {}
+}
+
+async function persistTokens(transport) {
+  if (typeof transport?.saveTokens !== 'function') return
+  pruneTokens()
+  const serialized = [...sessionMediaTokens.entries()]
+    .slice(-24)
+    .map(([token, v]) => ({ token, urls: [...v.urls], expiresAt: v.expiresAt }))
+  try {
+    await transport.saveTokens(serialized)
+  } catch {}
+}
+
+async function registerSessionMediaUrls(urls, transport) {
+  await hydrateTokensOnce(transport)
   pruneTokens()
   const token =
     typeof crypto !== 'undefined' && crypto.randomUUID
@@ -31,11 +63,13 @@ function registerSessionMediaUrls(urls) {
     urls: new Set(urls),
     expiresAt: Date.now() + 20 * 60 * 1000,
   })
+  await persistTokens(transport)
   return token
 }
 
-function assertAuthorizedMediaUrl(url, token) {
+async function assertAuthorizedMediaUrl(url, token, transport) {
   const safeUrl = validateMediaUrl(url)
+  await hydrateTokensOnce(transport)
   pruneTokens()
   const entry = token ? sessionMediaTokens.get(token) : null
   if (!entry || !entry.urls.has(safeUrl)) {
@@ -190,7 +224,7 @@ export function createBilibiliHandler(transport) {
           return { url: d.url, size: d.size, length: d.length }
         })
 
-        const mediaToken = registerSessionMediaUrls(allowedUrls)
+        const mediaToken = await registerSessionMediaUrls(allowedUrls, transport)
         return {
           format: data.format || '',
           mediaToken,
@@ -200,7 +234,7 @@ export function createBilibiliHandler(transport) {
       }
 
       case 'FETCH_MEDIA_RANGE': {
-        const safeUrl = assertAuthorizedMediaUrl(payload.url, payload.mediaToken)
+        const safeUrl = await assertAuthorizedMediaUrl(payload.url, payload.mediaToken, transport)
         const { start, end } = validateByteRange(payload.start, payload.end)
         const buffer = await transport.getRangeBytes(safeUrl, start, end)
         return { buffer }

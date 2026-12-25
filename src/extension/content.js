@@ -17,16 +17,18 @@ function base64ToArrayBuffer(b64) {
 }
 
 function sendRuntimeMessage(payload) {
+  // Firefox exposes Promise-based `browser.runtime.sendMessage(msg, options?)` and throws a schema
+  // TypeError if a callback function is passed as the 2nd argument.
+  if (typeof browser !== 'undefined' && browser.runtime?.sendMessage) {
+    return browser.runtime.sendMessage(payload)
+  }
   return new Promise((resolve, reject) => {
     try {
-      const maybePromise = api.runtime.sendMessage(payload, (response) => {
-        const lastError = api.runtime.lastError
+      chrome.runtime.sendMessage(payload, (response) => {
+        const lastError = chrome.runtime?.lastError
         if (lastError) reject(new Error(lastError.message))
         else resolve(response)
       })
-      if (maybePromise && typeof maybePromise.then === 'function') {
-        maybePromise.then(resolve, reject)
-      }
     } catch (err) {
       reject(err)
     }
